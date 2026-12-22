@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BFS قدم‌به‌قدم</title>
+<meta name="description" content="نمایش مرحله‌به‌مرحله الگوریتم BFS روی یک گراف دوقسمتی (دوگروهه) همراه با کد پایتون، صف و والد هر گره.">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6f8;--fg:#14222e;--box:#fff;--hl:#cfe3ff;--line:#8494a3;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a23;--fg:#e8eef3;--box:#1a2733;--hl:#24456e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101a23;--fg:#e8eef3;--box:#1a2733;--hl:#24456e;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.75 Vazirmatn,Tahoma,sans-serif}
+main{max-width:680px;margin:auto;padding:14px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+h1{font-size:20px;margin:0}
+.meta{font-size:13px;opacity:.8}
+button{font:inherit;min-height:44px;flex:1;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg);cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.b{display:flex;gap:8px}
+.c{background:var(--box);border-radius:8px;padding:9px 12px;margin:8px 0;border:1px solid color-mix(in srgb,var(--line) 35%,transparent)}
+#msg{min-height:54px}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px;margin:6px 0}
+.legend span.st{margin-inline-start:auto;font-weight:600}
+pre,.m{direction:ltr;text-align:left;font:12.5px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;overflow-wrap:anywhere}
+.code-line{padding:0 6px;border-radius:4px;white-space:pre}
+svg{width:100%;height:auto;display:block;direction:ltr}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>پیمایش سطحی (BFS) قدم‌به‌قدم</h1>
+  <div class="meta">گراف دوقسمتی (دوگروهه) ۱۲ گرهی · درخت BFS</div>
+</header>
+<div class="b">
+  <button id="pv" type="button">قبلی</button>
+  <button id="pl" type="button">پخش</button>
+  <button id="nx" type="button">بعدی</button>
+</div>
+<div class="c" id="msg" aria-live="polite"></div>
+<svg id="g" viewBox="15 0 600 160" role="img" aria-label="گراف دوقسمتی ۱۲ گرهی"></svg>
+<div class="legend">
+  <span>آبی: در صف (queue)</span>
+  <span>نارنجی: گرهٔ فعلی (u)</span>
+  <span>سبز: بررسی‌شده</span>
+  <span>حلقهٔ قرمز: همسایهٔ در حال بررسی (v)</span>
+  <span class="st" id="st"></span>
+</div>
+<pre class="c" id="code"></pre>
+<div class="c m">
+  <div id="q"></div>
+  <div id="p"></div>
+</div>
+</main>
+<script>
+// گراف دوقسمتی (دوگروهه): گروه A = {1,2,3,4,5,6} در بالا، گروه B = {7,8,9,10,11,12} در پایین
+const P={
+  1:[75,34],2:[175,34],3:[275,34],4:[375,34],5:[475,34],6:[575,34],
+  7:[75,126],8:[175,126],9:[275,126],10:[375,126],11:[475,126],12:[575,126]
+};
+const E=[
+  [1,7],[1,8],[2,7],[2,9],[3,8],[3,10],
+  [4,9],[4,11],[5,10],[5,12],[6,11],[6,12]
+];
+const G={};
+for(const n of Object.keys(P))G[Number(n)]=[];
+E.forEach(([a,b])=>{G[a].push(b);G[b].push(a)});
+for(const k of Object.keys(G))G[k].sort((a,b)=>a-b);
+
+const C=[
+  "def bfs(start):",
+  "    parent = {start: None}",
+  "    queue = deque([start])",
+  "    while queue:",
+  "        u = queue.popleft()",
+  "        for v in graph[u]:",
+  "            if v not in parent:",
+  "                parent[v] = u",
+  "                queue.append(v)",
+  "    return parent"
+];
+
+const S=[];
+const par={1:null};
+const q=[];
+const done=[];
+let u=0,v=0;
+
+function snap(l,m){
+  S.push({l,m,u,v,q:[...q],p:{...par},d:[...done]});
+}
+
+snap(0,"الگوریتم از گره ۱ (گروه بالا) شروع می‌شود.");
+snap(1,"دیکشنری parent ایجاد شد؛ گره ۱ والد ندارد (None).");
+q.push(1);
+snap(2,"گره ۱ در صف (queue) قرار گرفت.");
+
+while(q.length){
+  snap(3,"صف خالی نیست؛ ادامه می‌دهیم.");
+  u=q.shift();
+  v=0;
+  snap(4,`گره ${u} از ابتدای صف خارج شد و به عنوان گره فعلی (u) انتخاب شد.`);
+  for(const w of G[u]){
+    v=w;
+    snap(5,`همسایه v = ${w} برای گره u = ${u} بررسی می‌شود.`);
+    if(!Object.prototype.hasOwnProperty.call(par,w)){
+      snap(6,`گره ${w} هنوز در parent ثبت نشده است.`);
+      par[w]=u;
+      snap(7,`والد گره ${w} برابر ${u} ثبت شد (یال درخت BFS).`);
+      q.push(w);
+      snap(8,`گره ${w} به انتهای صف اضافه شد.`);
+    }else{
+      snap(6,`گره ${w} پیش‌تر بررسی شده است؛ رد می‌شود.`);
+    }
+  }
+  v=0;
+  done.push(u);
+  u=0;
+}
+snap(3,"صف خالی شد؛ حلقه پایان یافت.");
+snap(9,"دیکشنری parent بازگردانده می‌شود.");
+
+let i=0,timer=null;
+const $=id=>document.getElementById(id);
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+
+function draw(){
+  const x=S[i];
+  const labelsSvg=`<text x="24" y="39" font-size="12" fill="currentColor" opacity=".7">A</text><text x="24" y="131" font-size="12" fill="currentColor" opacity=".7">B</text>`;
+  const edgesSvg=E.map(([a,b])=>{
+    const on=x.p[a]===b||x.p[b]===a;
+    return `<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="${on?'#1D9E75':'#8494a3'}" stroke-width="${on?4:1}"/>`;
+  }).join("");
+
+  const nodesSvg=Object.entries(P).map(([n,[X,Y]])=>{
+    const k=Number(n);
+    const fill=k===x.u?'#D85A30':x.d.includes(k)?'#1D9E75':x.q.includes(k)?'#378ADD':'#566574';
+    const ring=k===x.v?`<circle cx="${X}" cy="${Y}" r="21" fill="none" stroke="#E24B4A" stroke-width="3"/>`:"";
+    return `${ring}<circle cx="${X}" cy="${Y}" r="16" fill="${fill}"/><text x="${X}" y="${Y+5}" text-anchor="middle" font-size="15" fill="#fff">${n}</text>`;
+  }).join("");
+
+  $("g").innerHTML=labelsSvg+edgesSvg+nodesSvg;
+  $("code").innerHTML=C.map((line,j)=>{
+    const bg=j===x.l?"var(--hl)":"transparent";
+    return `<div class="code-line" style="background:${bg}">${escapeHtml(line)}</div>`;
+  }).join("");
+  $("q").textContent=`queue = [${x.q.join(", ")}]`;
+  $("p").textContent="parent = {"+Object.entries(x.p).map(([a,b])=>`${a}: ${b===null?"None":b}`).join(", ")+"}";
+  $("msg").textContent=x.m;
+  $("st").textContent=`گام ${i+1} از ${S.length}`;
+  $("pv").disabled=i===0;
+  $("nx").disabled=i===S.length-1;
+}
+
+function stop(){
+  clearInterval(timer);
+  timer=null;
+  $("pl").textContent="پخش";
+}
+
+$("nx").onclick=()=>{stop();i=Math.min(i+1,S.length-1);draw()};
+$("pv").onclick=()=>{stop();i=Math.max(i-1,0);draw()};
+$("pl").onclick=()=>{
+  if(timer){stop();return;}
+  if(i>=S.length-1)i=0;
+  $("pl").textContent="توقف";
+  timer=setInterval(()=>{
+    if(i>=S.length-1){stop();return;}
+    i++;
+    draw();
+  },1000);
+};
+
+draw();
+</script>
+</body>
+</html>
