@@ -42,10 +42,12 @@ svg{width:100%;height:auto;display:block;direction:ltr}
 <div class="c" id="msg" aria-live="polite"></div>
 <svg id="g" viewBox="15 0 600 160" role="img" aria-label="گراف دوقسمتی ۱۲ گرهی"></svg>
 <div class="legend">
+  <span>خاکستری: کشف‌نشده</span>
   <span>آبی: در صف (queue)</span>
   <span>نارنجی: گرهٔ فعلی (u)</span>
   <span>سبز: بررسی‌شده</span>
   <span>حلقهٔ قرمز: همسایهٔ در حال بررسی (v)</span>
+  <span>خط سبز: یال درخت BFS</span>
   <span class="st" id="st"></span>
 </div>
 <pre class="c" id="code"></pre>
@@ -70,6 +72,7 @@ E.forEach(([a,b])=>{G[a].push(b);G[b].push(a)});
 for(const k of Object.keys(G))G[k].sort((a,b)=>a-b);
 
 const C=[
+  "from collections import deque",
   "def bfs(start):",
   "    parent = {start: None}",
   "    queue = deque([start])",
@@ -83,16 +86,19 @@ const C=[
 ];
 
 const S=[];
-const par={1:null};
+const par={};
+const order=[];
 const q=[];
 const done=[];
 let u=0,v=0;
 
 function snap(l,m){
-  S.push({l,m,u,v,q:[...q],p:{...par},d:[...done]});
+  S.push({l,m,u,v,q:[...q],p:{...par},o:[...order],d:[...done]});
 }
 
 snap(0,"الگوریتم از گره ۱ (گروه بالا) شروع می‌شود.");
+par[1]=null;
+order.push(1);
 snap(1,"دیکشنری parent ایجاد شد؛ گره ۱ والد ندارد (None).");
 q.push(1);
 snap(2,"گره ۱ در صف (queue) قرار گرفت.");
@@ -108,11 +114,12 @@ while(q.length){
     if(!Object.prototype.hasOwnProperty.call(par,w)){
       snap(6,`گره ${w} هنوز در parent ثبت نشده است.`);
       par[w]=u;
+      order.push(w);
       snap(7,`والد گره ${w} برابر ${u} ثبت شد (یال درخت BFS).`);
       q.push(w);
       snap(8,`گره ${w} به انتهای صف اضافه شد.`);
     }else{
-      snap(6,`گره ${w} پیش‌تر بررسی شده است؛ رد می‌شود.`);
+      snap(6,`گره ${w} پیش‌تر کشف شده و در parent ثبت است؛ رد می‌شود.`);
     }
   }
   v=0;
@@ -146,11 +153,11 @@ function draw(){
 
   $("g").innerHTML=labelsSvg+edgesSvg+nodesSvg;
   $("code").innerHTML=C.map((line,j)=>{
-    const bg=j===x.l?"var(--hl)":"transparent";
+    const bg=j===x.l+1?"var(--hl)":"transparent";
     return `<div class="code-line" style="background:${bg}">${escapeHtml(line)}</div>`;
   }).join("");
   $("q").textContent=`queue = [${x.q.join(", ")}]`;
-  $("p").textContent="parent = {"+Object.entries(x.p).map(([a,b])=>`${a}: ${b===null?"None":b}`).join(", ")+"}";
+  $("p").textContent="parent = {"+x.o.map(a=>`${a}: ${x.p[a]===null?"None":x.p[a]}`).join(", ")+"}";
   $("msg").textContent=x.m;
   $("st").textContent=`گام ${i+1} از ${S.length}`;
   $("pv").disabled=i===0;
@@ -167,7 +174,7 @@ $("nx").onclick=()=>{stop();i=Math.min(i+1,S.length-1);draw()};
 $("pv").onclick=()=>{stop();i=Math.max(i-1,0);draw()};
 $("pl").onclick=()=>{
   if(timer){stop();return;}
-  if(i>=S.length-1)i=0;
+  if(i>=S.length-1){i=0;draw();}
   $("pl").textContent="توقف";
   timer=setInterval(()=>{
     if(i>=S.length-1){stop();return;}
